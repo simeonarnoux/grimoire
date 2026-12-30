@@ -76,3 +76,61 @@ assert.equal(old.ed,'2024');assert.equal(old.strike,true);
 for(const k of Object.keys(originalV1).filter(k=>!['ed','master','steady','strike','restAll'].includes(k)))assert.deepEqual(old[k],originalV1[k],k);
 old.strike=false;v2.migrate2024(old);assert.equal(old.strike,false);
 console.log('OK · règles 2024, formules tactiques, Nick, critique, Frappe rusée, combos dynamiques et migration sans perte');
+
+// Full application boot and view rendering with an isolated DOM/storage harness.
+// This is not a real browser; it exercises app scripts, state transitions and markup.
+const oldRaw=JSON.stringify({...v2.original(),hp:23,money:[111,0,0,0,0],notes:[{id:'secret',type:0,title:'Secret du joueur',body:'Personnel',detail:'',where:'',date:'2026-12-30',phase:0,stamp:1}]});
+function boot(seed={}){
+ const data=new Map(Object.entries(seed)),elements=new Map();
+ function el(key){if(!elements.has(key))elements.set(key,{innerHTML:'',textContent:'',open:false,inert:false,className:'',classList:{add(){},remove(){},toggle(){}},addEventListener(){},showModal(){this.open=true},close(){this.open=false},querySelector(){return {focus(){}}}});return elements.get(key)}
+ const context=vm.createContext({console,document:{querySelector:el,querySelectorAll:()=>[],body:el('body'),addEventListener(){}},window:{addEventListener(){},scrollTo(){}},navigator:{},localStorage:{getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)},setTimeout(){},clearTimeout(){},matchMedia:()=>({matches:true})});
+ for(const f of ['icons.js','rules.js','group.js','group-ui.js','app.js'])vm.runInContext(read(f),context,{filename:f});
+ return {context,data,elements,run:code=>vm.runInContext(code,context)};
+}
+const legacyKey='grimoire-sahelseyin-1',groupKey='grimoire-groupe-v3';
+const app=boot({[legacyKey]:oldRaw});
+assert.equal(app.run('G.players[0].sheet.hp'),23);
+assert.equal(app.run('G.players[0].sheet.money[0]'),111);
+assert.equal(app.run('G.players.filter(Boolean).length'),1);
+assert.equal(app.run('G.gm.filter(Boolean).length'),0);
+assert.equal(app.data.get(legacyKey),oldRaw);
+assert.match(app.elements.get('#main').innerHTML,/Choisis ton profil/);
+assert.match(app.elements.get('#main').innerHTML,/Joueur 4/);
+app.run('openPlayer(0);update("Test",()=>S.hp=19)');
+assert.equal(app.run('G.players[0].sheet.hp'),19);
+assert.equal(app.data.get(legacyKey),oldRaw);
+app.run('go(1)');
+assert.match(app.elements.get('#main').innerHTML,/Attaque sournoise/);
+assert.match(app.elements.get('#main').innerHTML,/Double dague/);
+const mage=app.run(`(()=>{const s=blankCharacter();Object.assign(s,{name:'Mage test',role:'Magicien',level:5,max:30,hp:28,hd:4,hitDie:6,spellAbility:3,acOverride:13,slotCaps:[4,3,2,0,0,0,0,0,0],slots:[3,2,1,0,0,0,0,0,0],scores:[8,14,13,18,12,10]});s.extra.push({id:'recovery',name:'Ressource test',desc:'À vérifier avec le MJ.',limit:1,charges:1,renew:2});return newRecord(s,'mage-test')})()`);
+app.context.mage=mage;
+app.run('commitGroup(assignRecord(G,"players",1,mage));leavePlayer("select");openPlayer(1);go(1)');
+assert.equal(app.run('D.sneak'),0);assert.equal(app.run('D.ac'),13);assert.equal(app.run('D.dd'),15);
+assert.doesNotMatch(app.elements.get('#main').innerHTML,/Attaque sournoise|Esquive instinctive|Frappe rusée|Double dague/);
+assert.match(app.elements.get('#main').innerHTML,/Ressource test/);
+app.run('go(2)');assert.match(app.elements.get('#main').innerHTML,/Intelligence · DD 15/);
+app.run('update("Test mage",()=>S.hp=15);leavePlayer("select");openPlayer(0)');
+assert.equal(app.run('S.hp'),19);assert.equal(app.run('G.players[1].sheet.hp'),15);
+app.run('leavePlayer("gm");commitGroup(assignRecord(G,"gm",0,readTransfer(makeTransfer(G.players[0],true),"gm")));render(true)');
+assert.match(app.elements.get('#main').innerHTML,/Sahelseyin/);
+assert.match(app.elements.get('#main').innerHTML,/19 \/ 44/);
+assert.match(app.elements.get('#main').innerHTML,/lecture seule/);
+assert.equal(app.run('G.gm[0].sheet.notes.length'),0);
+assert.equal(app.run('G.players[0].sheet.notes.length'),1);
+app.run('gmDetail(0)');
+assert.match(app.elements.get('#modal').innerHTML,/Caractéristiques et sauvegardes/);
+assert.doesNotMatch(app.elements.get('#modal').innerHTML,/Secret du joueur|data-a="hp:|data-a="attack:/);
+app.run('action("hp:hit");update("Interdit",()=>S.hp=0)');
+assert.equal(app.run('G.players[0].sheet.hp'),19);
+assert.throws(()=>app.run('assignRecord(G,"gm",1,G.gm[0])'));
+assert.throws(()=>app.run('readTransfer(makeTransfer(G.players[0],true),"players")'));
+app.run('leavePlayer("select");openPlayer(0);update("PV",()=>S.hp=10)');
+assert.equal(app.run('G.gm[0].sheet.hp'),19);
+assert.equal(app.run('G.players[0].sheet.hp'),10);
+const reload=boot(Object.fromEntries(app.data));assert.equal(reload.run('G.players[0].sheet.hp'),10);assert.equal(reload.run('G.gm[0].sheet.hp'),19);assert.equal(reload.run('G.players[1].sheet.hp'),15);
+const bad=boot({[legacyKey]:oldRaw,[groupKey]:'corrupt'});assert.equal(bad.run('lockSave'),true);assert.equal(bad.data.get(groupKey),'corrupt');assert.equal(bad.data.get(legacyKey),oldRaw);
+assert.throws(()=>app.run('validate({...blankCharacter(),name:"Test",level:5,slots:[9,9,9,9,9,9,9,9,9]})'));
+assert.equal(app.run('regularAttackAvailable({used:[true,false,false],attackCount:1},{attackLimit:2})'),true);
+assert.equal(app.run('regularAttackAvailable({used:[true,false,false],attackCount:2},{attackLimit:2})'),false);
+for(const f of ['group.js','group-ui.js'])assert.ok(resources.includes('./'+f));
+console.log('OK · démarrage V3, copie V2 inchangée, profils indépendants, rendu joueur/MJ, snapshots, import/export, confidentialité du journal, rechargement, sauvegarde corrompue et capacités de classe.');

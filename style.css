@@ -280,3 +280,20 @@ summary{cursor:pointer;color:var(--ink)}summary::marker{color:var(--gold)}
 .tactic-stat{background:#30233f;border:1px solid #55436b;border-radius:10px;padding:14px 10px;text-align:center;display:grid;gap:6px;min-width:0}
 .tactic-stat strong{color:var(--violet);font:700 1.22rem var(--sans)}
 @media(max-width:450px){.weapon-ref .weapon-damage{font-size:1rem}.weapon-ref .art{width:43px!important;height:43px!important}.combo summary .art{height:46px;width:46px}.weapon-ref{gap:9px}.tactic-stat strong{font-size:1.05rem}}
+
+/* Groupe V3 — mêmes matériaux, nouvelle entrée de campagne. */
+.group-page{max-width:950px;padding-bottom:45px}
+.group-banner{padding:42px 32px;border:1px solid #6d594f;border-radius:20px;position:relative;background:radial-gradient(ellipse at 75% 30%,#51346a66,transparent 65%),linear-gradient(125deg,#20192d,#17131e);box-shadow:0 12px 40px #09070e80}
+.group-banner h1{margin-top:13px;font-size:clamp(2.3rem,5vw,3.8rem)}.group-banner p{margin-top:9px;color:var(--mute)}
+.group-roster,.gm-roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.group-card,.gm-card{min-width:0}.group-card h2,.gm-card h2{overflow-wrap:anywhere;color:var(--gold);font-size:1.75rem}
+.group-card .row,.gm-card .row{align-items:center}.group-avatar{width:66px;height:66px;border-radius:12px;border:1px solid #5b486d;background:radial-gradient(circle,#382846,#201926);display:grid;place-items:center;flex:none}
+.group-avatar.elf{background:linear-gradient(0deg,#150d2022,#150d2000),url(sahelseyin.webp) 70% 20% / 230% auto}
+.gm-entry{display:flex;align-items:center;justify-content:space-between;gap:15px}.gm-entry h2{color:var(--gold)}.gm-entry .muted{margin-top:5px}
+.group-local-note{display:flex;gap:11px;align-items:center;padding:11px 15px;border:1px solid #5b486d;background:#2c2238;border-radius:12px;color:var(--mute)}
+.gm-open{width:100%;text-align:left;background:none;border:0;padding:0;justify-content:flex-start}.gm-open .grow{min-width:0}.gm-open p{font-weight:400}.gm-open .i:last-child{transform:rotate(-90deg)}
+.gm-hp{margin-top:15px;font-size:.95rem}.gm-hp strong{color:var(--ink)}.gm-meter{height:8px;background:#423345;border-radius:9px;overflow:hidden;margin:6px 0 12px}.gm-meter i{display:block;height:100%;border-radius:9px}
+.gm-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--soft);border-bottom:1px solid var(--soft);padding:10px 0;text-align:center}.gm-stats div{display:grid;gap:4px}.gm-stats div+div{border-left:1px solid var(--soft)}.gm-stats b{font-size:1.28rem;color:var(--violet)}.gm-date{font-size:.82rem;color:var(--mute);margin:12px 0 9px}
+.gm-detail{padding:10px 0}.gm-detail .line{font-size:.94rem}.gm-detail .grow{overflow-wrap:anywhere}
+.hero.hero-generic{background:radial-gradient(ellipse at 75% 25%,#64488b45,transparent 58%),linear-gradient(120deg,#171222,#261d35);min-height:235px}.hero-generic .portraitText{max-width:100%}.hero-generic .name h1{overflow-wrap:anywhere}
+@media(max-width:600px){.group-roster,.gm-roster{grid-template-columns:1fr;gap:12px}.group-banner{padding:26px 20px}.gm-entry{align-items:stretch;flex-direction:column}.group-avatar{width:56px;height:56px}.gm-entry .primary{width:100%}.group-page .pageHead h1{font-size:2.1rem}.group-page .pageHead{flex-wrap:wrap}.group-page .pageHead .text{margin-left:auto}.hero.hero-generic{min-height:200px}.group-page .gm-open{min-height:60px}}
