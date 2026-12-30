@@ -1,4 +1,4 @@
-const CACHE='grimoire-v1-r3';
+const CACHE='grimoire-v2-r1';
 const assets=['./','./style.css','./icons.js','./rules.js','./app.js','./app.webmanifest','./sahelseyin.webp','./arcanes.webp','./equipement.webp','./icon-180.png','./icon-192.png','./icon-512.png','./DMSans_400Regular.woff','./DMSans_700Bold.woff','./CormorantGaramond_700Bold.woff'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const store=await caches.open(CACHE);

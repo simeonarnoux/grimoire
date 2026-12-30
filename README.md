@@ -1,4 +1,4 @@
-# Grimoire V1 · Sahelseyin
+# Grimoire V2 · Sahelseyin
 Compagnon de jeu personnel. Version statique pour GitHub Pages.
 
 ## Mise en ligne
@@ -11,3 +11,13 @@ Les statistiques et le profil de départ de Sahelseyin sont intégrés au code. 
 
 ## Vérification
 Avec Node.js, exécuter `node tests.mjs` depuis la racine.
+
+
+## V2 — Combat tactique (D&D 2024)
+Les attaques et combinaisons sont consultables sans combat actif ni saisie de dés.
+Le suivi facultatif consigne le verdict de la table, les ressources et les actions utilisées.
+Les formules sont déduites de l'équipement actuel. Le MJ confirme les touches, les conditions de sournoise et les effets.
+Sources : [Classes 2024](https://www.dndbeyond.com/sources/dnd/br-2024/character-classes) et [Équipement 2024](https://www.dndbeyond.com/sources/dnd/br-2024/equipment/).
+
+### Migration V1
+Même clé de stockage et même identifiant PWA. La première ouverture migre l'édition non confirmée vers 2024, active les capacités correspondantes et conserve le reste de la fiche. Une copie de la sauvegarde précédente est conservée sous la clé `grimoire-sahelseyin-1-avant-v2`. Les sauvegardes JSON V1 restent importables. Exporter une sauvegarde avant de mettre à jour reste conseillé. Les traits et valeurs de la fiche initiale sont conservés sans recréer le personnage ; le don reste à préciser avec le MJ.

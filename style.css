@@ -264,3 +264,19 @@ summary{cursor:pointer;color:var(--ink)}summary::marker{color:var(--gold)}
 }
 @media(max-width:385px){.entry.tile .tag{display:block}.battle .metric .i{display:none}.battle .metric strong{grid-column:span 2}}
 
+
+/* V2 : fiches tactiques, mêmes couleurs et illustrations. */
+.weapon-ref .weapon-damage{color:var(--violet);font-size:1.13rem;font-weight:700;text-align:right;white-space:nowrap;flex:none}
+.weapon-damage small{display:block;color:var(--mute);font-size:.77rem;font-weight:400}
+.weapon-ref .grow{min-width:0}
+.tactic-focus{display:flex;align-items:baseline;gap:12px;padding:13px 15px;margin:9px 0;background:#30233f;border:1px solid #55436b;border-radius:12px;color:var(--violet)}
+.tactic-focus strong{font-size:2rem}.tactic-focus span{font-size:.89rem}
+.tactic-detail summary{display:flex;justify-content:space-between;gap:8px;align-items:center}.tactic-detail summary b{color:var(--violet);font-size:.85rem}
+.combo{border-bottom:1px solid var(--soft);padding:11px 0}.combo:last-child{border-bottom:0}
+.combo summary{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none;padding:0}.combo summary::-webkit-details-marker{display:none}
+.combo summary .art{width:53px;height:53px;flex:none}.combo summary .i{color:var(--gold);transition:transform .2s}.combo[open] summary .i{transform:rotate(180deg)}
+.combo-body{padding:10px 0 2px;display:grid;gap:8px}.combo-formula{background:#30233f;color:var(--violet);font-weight:700;padding:10px 12px;border-radius:9px;font-size:1.13rem}
+.combo-body p,.tactic-detail p{color:var(--mute);font-size:.93rem}
+.tactic-stat{background:#30233f;border:1px solid #55436b;border-radius:10px;padding:14px 10px;text-align:center;display:grid;gap:6px;min-width:0}
+.tactic-stat strong{color:var(--violet);font:700 1.22rem var(--sans)}
+@media(max-width:450px){.weapon-ref .weapon-damage{font-size:1rem}.weapon-ref .art{width:43px!important;height:43px!important}.combo summary .art{height:46px;width:46px}.weapon-ref{gap:9px}.tactic-stat strong{font-size:1.05rem}}
