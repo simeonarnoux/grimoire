@@ -19,7 +19,7 @@ const line=(t,after='',i='',a='',cl='')=>{let content=(i?ic(i,21,'gold'):'')+`<s
 const sub=t=>`<span class="sub">${t}</span>`;
 const tag=t=>`<span class="tag">${t}</span>`;
 const storageKey='grimoire-sahelseyin-1';
-let S=original(),D=derived(S),historyList=[],screen=0,bodyTab=0,search='',tabFilter=-1,lastFocus,formFn=null,timer,lockSave=false,stored='',persisted=false;
+let S=migrate2024(original()),D=derived(S),historyList=[],screen=0,bodyTab=0,search='',tabFilter=-1,lastFocus,formFn=null,timer,lockSave=false,stored='',persisted=false;
 const dialog=$('#modal');
 function validate(o){
  const expect=(value,model)=>{
@@ -41,7 +41,11 @@ function validate(o){
  return o
 }
 function warning(t){$('#alert').innerHTML=t?esc(t)+btn('export','Exporter','text gold'):''}
-try{stored=localStorage.getItem(storageKey)||'';if(stored)S=validate(JSON.parse(stored));persisted=true}catch(e){lockSave=true;warning('Sauvegarde inaccessible. Importe une copie valide ou exporte tes changements avant de quitter.')}
+try{stored=localStorage.getItem(storageKey)||'';if(stored){S=validate(JSON.parse(stored));if(S.rules2024Confirmed!==true){
+ const copyKey=storageKey+'-avant-v2';
+ if(!localStorage.getItem(copyKey))localStorage.setItem(copyKey,stored);
+ migrate2024(S);localStorage.setItem(storageKey,JSON.stringify(S));stored=JSON.stringify(S);
+ }}persisted=true}catch(e){lockSave=true;warning('Sauvegarde inaccessible. Importe une copie valide ou exporte tes changements avant de quitter.')}
 function save(){
  if(lockSave)return;
  try{const raw=JSON.stringify(S);localStorage.setItem(storageKey,raw);stored=raw;persisted=true;warning('')}
@@ -128,7 +132,7 @@ function bodySection(){
  `<div class="row legend"><i class="rank r1"></i>Maîtrise ${save?'':'<i class="rank r2"></i>Expertise'}${btn(save?'stats':'skills',ic('sliders',16)+'Ajuster','text')}</div>`
 }
 function featuresPanel(){
- let list=[['Attaque sournoise','Ajoute '+D.sneak+'d6 une fois par tour sur une touche admissible à distance ou avec finesse. Avantage, ou un allié en état d’agir au contact de la cible sans désavantage pour toi.'],['Ruse','Utilise ton action bonus pour te cacher, te désengager ou foncer.'],['Main du mage','Ta main peut être invisible. Tu peux la contrôler en action bonus et manier tes outils de voleur à distance.'],['Esquive instinctive','En réaction à une attaque qui te touche, tu peux réduire de moitié les dégâts si tu vois l’attaquant.']];
+ let list=[['Attaque sournoise','Ajoute '+D.sneak+'d6 une fois par tour sur une touche admissible à distance ou avec finesse. Avantage, ou un allié en état d’agir au contact de la cible sans désavantage pour toi.'],['Ruse','Utilise ton action bonus pour te cacher, te désengager ou foncer.'],['Main du mage','Ta main peut être invisible. En 2024, tu peux lancer Main du mage en action bonus et la contrôler en action bonus ; elle peut manipuler tes outils de voleur à distance.'],['Esquive instinctive','En réaction à une attaque qui te touche, tu peux réduire de moitié les dégâts si tu vois l’attaquant.']];
  if(S.steady)list.push(['Visée appliquée','Si tu n’as pas bougé, utilise ton action bonus pour avoir l’avantage à ta prochaine attaque du tour. Ta vitesse passe à zéro pour ce tour.']);
  if(S.master)list.push(['Bottes d’arme',S.ma.map((m,i)=>m?weaponKinds[i]+' · '+masteries[m]:'').filter(Boolean).join(' / ')]);
  if(S.strike)list.push(['Frappe rusée','Échange des dés de sournoise contre un effet. DD '+D.dc+'.']);
@@ -140,7 +144,7 @@ function featuresPanel(){
  if(D.l>=15)list.push(['Esprit fuyant','Maîtrise des sauvegardes de Sagesse'+(S.ed==='2024'?' et de Charisme':'')+'.']);
  if(D.l>=17)list.push(['Voleur de sorts','Réaction quand tu es visé par un sort ou pris dans sa zone. La cible tente une sauvegarde contre ton DD pour éviter le vol. Vérifie le niveau du sort avec ton MJ.']);
  if(D.l>=18)list.push(['Insaisissable','Tant que tu peux agir, les attaques contre toi ne bénéficient pas de l’avantage.']);
- if(D.l>=20)list.push(['Coup de chance',S.ed==='2024'?'Une fois par repos, remplace un test de d20 raté par un résultat de 20.':'Une fois par repos, transforme une attaque ratée en touche ou un test de caractéristique raté en résultat de 20 au dé.']);
+ if(D.l>=20)list.push(['Coup de chance',S.ed==='2024'?'Une fois par repos court ou long, remplace un test de d20 raté par un résultat de 20.':'Une fois par repos, transforme une attaque ratée en touche ou un test de caractéristique raté en résultat de 20 au dé.']);
  list.push(['Traits et langues',S.traits+' '+S.languages],['Don du niveau 4',S.feat||'À confirmer avec ton MJ.'],['Règles de la table',S.rules||'Aucune note supplémentaire.']);
  return list.map(([title,t])=>`<details><summary>${title}</summary><p>${esc(t)}</p></details>`).join('')+S.levelLog.map(entry=>line(esc(entry))).join('')+btn('power:new',ic('plus')+'Ajouter une capacité','block')
 }
@@ -184,7 +188,8 @@ function hpModal(mode){
  });
  const el=$('[name=n]');$('#form').addEventListener('input',()=>{let clone=JSON.parse(JSON.stringify(S));changeHp(clone,mode,Number(el.value)||0,$('[name=halve]')?.checked);$('#project').textContent=clone.hp+' / '+S.max+' PV'+(clone.temp?'  + '+clone.temp+' temp.':'')});el.focus()
 }
-function conCheck(){if(!S.pending.length)return;roll('Concentration · '+S.con,D.sav[2],false,S.pending[0],pass=>update(pass?'Concentration maintenue':'Concentration perdue',()=>{if(pass)S.pending.shift();else{S.con='';S.pending=[]}},true))}
+function conCheck(){if(!S.pending.length)return;modal('Concentration · '+esc(S.con),line('Sauvegarde de Constitution',sign(D.sav[2]))+line('DD',S.pending[0])+hint('Lance ton dé à la table et indique le verdict.')+group(btn('conVerdict:yes','Réussite','primary')+btn('conVerdict:no','Échec','danger')))}
+
 function changeDeath(ok){
  let j=ok?0:1;S.death[j]=Math.min(3,S.death[j]+1);if(S.death[j]===3)S.death[1-j]=0
 }
@@ -202,11 +207,11 @@ function restModal(long){
  $('[name=rolls]')?.addEventListener('input',e=>{let r=rolls(e.target.value);$('#restTotal').textContent=r.length+' d8 · '+Math.min(S.max,S.hp+r.reduce((sum,n)=>sum+Math.max(0,(n||0)+D.mod[2]),0))+' / '+S.max+' PV'})
 }
 function settings(){
- modal('Réglages',`<div class="label">Grimoire V1 · L’Ombre arcanique</div>`+
+ modal('Réglages',`<div class="label">Grimoire V2 · L’Ombre arcanique</div>`+
  line('Données locales'+sub(persisted&&!lockSave?'Sauvegarde automatique sur cet appareil':'Copie de secours recommandée'),ic('shield'),'', 'storage')+
  group(btn('export','Exporter')+btn('import','Importer'))+btn('install',ic('book')+'Installation et mode hors connexion','block')+
  head('sliders','Règles de jeu')+sel('ed','Édition', [['table','Ma table · édition à confirmer'],['2014','D&D 5e (2014)'],['2024','D&D 5e (2024)']],S.ed)+
- hint('Choisir une édition ajuste les options ci-dessous. Tes sorts et tes traits sont toujours conservés. Tu peux modifier chaque règle avec ton MJ.')+
+ hint('Édition 2024 confirmée. Tes traits, sorts et ajustements personnels sont conservés. Les options restent personnalisables avec ton MJ.')+
  check('master','Bottes d’arme',S.master)+check('steady','Visée appliquée',S.steady)+check('strike','Frappe rusée',S.strike)+check('restAll','Récupérer tous les dés au repos long',S.restAll)+
  group(weaponKinds.map((n,i)=>sel('ma'+i,n,masteries,S.ma[i])).join(''))+input('feat','Don du niveau 4',S.feat,'placeholder="À confirmer"')+
  area('rules','Notes et règles maison',S.rules)+
@@ -223,7 +228,7 @@ function backup(){
 function restore(){
  modal('Importer ma fiche',hint('Sélectionne une sauvegarde JSON exportée depuis Grimoire. Tu pourras vérifier son contenu avant de remplacer la fiche locale.')+'<input type="file" id="upload" accept=".json,application/json">');
  $('#upload').onchange=async e=>{let file=e.target.files[0];if(!file)return;
- try{if(file.size>5000000)throw Error();let o=validate(JSON.parse(await file.text()));
+ try{if(file.size>5000000)throw Error();let o=migrate2024(validate(JSON.parse(await file.text())));
  confirmDo('Remplacer la fiche locale ?',line(esc(o.name),'Niveau '+o.level)+line('Points de vie',o.hp+' / '+o.max)+line('Journal',o.notes.length+' fiche(s)')+hint('Ta fiche actuelle sera remplacée sur cet appareil. Tu peux l’exporter avant de continuer.')+btn('export','Exporter la fiche actuelle','block'),'Importer cette fiche',()=>{lockSave=false;tabFilter=-1;search='';update('Sauvegarde importée',()=>S=o)})
  }catch{err('Fichier invalide ou incompatible. Ta fiche reste intacte.')}}
 }
@@ -231,75 +236,84 @@ function restore(){
 function fightPage(){
  const f=S.fight,running=f.turn>0;
  const ctrl=running?`<div class="row">${btn('end','Terminer')}${btn('next','Tour suivant','primary')}</div>`:btn('start',ic('swords')+'Commencer','primary');
- let speed=D.speed,used=f.move,remaining=Math.max(0,speed-used);
- const actions=panel(head('swords',running?'Tour '+f.turn:'Mon tour',running?tag('Initiative '+(f.init||sign(D.init))):'')+
+ let speed=D.speed,remaining=Math.max(0,speed-f.move);
+ const actions=panel(head('swords',running?'Tour '+f.turn:'Mon tour')+
  group(titles.map((t,i)=>btn('act:'+i,ic(f.used[i]?'x':'check',17)+`<span>${t}${sub(f.used[i]?'Utilisée':'Disponible')}</span>`,'act '+(f.used[i]?'spent':''),disabled(!running))).join(''),3)+
- `<div class="line"><span class="grow">Déplacement${sub(fmt(remaining/1.5)+' cases disponibles')}</span>${icon('move:back','minus','Retirer une case parcourue','square')}<b>${dist(remaining)}</b>${icon('move:more','plus','Avancer d’une case','square')}</div><div class="track"><i style="width:${speed?100*remaining/speed:0}%"></i></div>`+
- btn('movement','Ajuster le déplacement','text gold blocktxt')+(f.aim?hint('Visée appliquée · avantage au prochain jet d’attaque.'):'')+
- (f.vexUntil>=f.turn&&S.master?hint('Vex actif · avantage contre la dernière cible blessée à l’arc jusqu’à la fin du tour '+f.vexUntil+'.'):'')+
- line('Attaque sournoise'+sub('Une fois par tour · arme à distance ou finesse'),tag(f.sneak?'Utilisée':D.sneak+'d6'),'target','sneak')+
- (S.strike?line('Frappe rusée',tag('DD '+D.dc),'spark','strikeInfo'):''));
- let weapons=panel(head('target','Attaques',btn('go:3','Équiper','text gold'))+(D.weapons.map(w=>{let b=weapon(w,D),master=S.master?S.ma[w.kind]:0,option=canAttack(w,f,master);
- return btn('attack:'+w.id,art(w.img)+`<span class="grow">${esc(w.name)}${sub(w.die+' '+sign(b.dmg)+' · '+esc(w.damage)+(w.usesArrows?' · '+(D.arrows?.q||0)+' flèches':''))}</span>${master?tag(masteries[master]):''}<b class="bonus">${sign(b.att)}</b>`,'entry',disabled(!option))}).join('')||hint('Équipe une arme dans ton inventaire.'))+btn('combatSpells',ic('book')+'Lancer un sort','block'));
+ `<div class="line"><span class="grow">Déplacement${sub(fmt(remaining/1.5)+' cases disponibles')}</span>${icon('move:back','minus','Retirer une case','square')}<b>${dist(remaining)}</b>${icon('move:more','plus','Avancer d’une case','square')}</div><div class="track"><i style="width:${speed?100*remaining/speed:0}%"></i></div>`+
+ btn('movement','Ajuster le déplacement','text gold blocktxt')+(f.aim?hint('Visée appliquée : avantage sur ta prochaine attaque, vitesse 0.'):'')+
+ (running&&f.vexUntil>=f.turn&&S.master?hint('Vex : avantage sur ta prochaine attaque contre la même cible, jusqu’à la fin de ton prochain tour après la touche.'):''));
+ const sneak=panel(head('target','Attaque sournoise',tag(f.sneak?'Utilisée':D.sneak+'d6'))+
+ `<div class="tactic-focus"><strong>+${D.sneak}d6</strong><span>Une fois par tour</span></div>`+
+ hint('Arme de finesse ou à distance ; avantage, ou allié à 1,50 m de la cible capable d’agir et pas de désavantage. Même possible au tour d’un autre avec une réaction admissible.')+
+ (running?btn('toggleSneak',f.sneak?'Rendre disponible':'Marquer utilisée','block'):'')+
+ (S.strike?head('spark','Frappe rusée',tag('DD '+D.dc))+hint('Sur une sournoise réussie, retire les dés indiqués avant de les lancer. Choisis '+(D.l>=11?'jusqu’à deux effets différents':'un effet')+'.')+strikes.slice(1,D.l>=14?7:4).map((x,i)=>`<details class="tactic-detail"><summary>${esc(x.name)} <b>−${x.cost}d6</b></summary><p>${esc(x.desc(D,S))}</p></details>`).join(''):''));
+ const weapons=panel(head('target','Mes attaques',btn('go:3','Équiper','text gold'))+
+ (D.weapons.map(w=>{const b=weapon(w,D),master=masteryFor(S,w);
+ return btn('attack:'+w.id,art(w.img)+`<span class="grow"><b>${esc(w.name)}</b>${sub('Attaque '+sign(b.att)+(master?' · '+masteries[master]:'')+(w.usesArrows?' · '+(D.arrows?.q||0)+' flèches':''))}</span><span class="weapon-damage">${damageFormula(w,D)}<small>${esc(w.damage)}</small></span>`,'entry weapon-ref')}).join('')||hint('Équipe une arme dans ton inventaire.'))+btn('combatSpells',ic('book')+'Consulter mes sorts','block'));
+ const combos=combatCombos(S,D);
+ const tactics=panel(head('swords','Combinaisons')+ (combos.length?combos.map(c=>`<details class="combo"><summary>${art(c.img,c.spell)}<span class="grow"><b>${esc(c.title)}</b>${sub(esc(c.label))}</span>${ic('more',18)}</summary><div class="combo-body"><div class="combo-formula">${esc(c.formula)}</div><p>${esc(c.text)}</p><small>${esc(c.note)}</small></div></details>`).join(''):hint('Équipe tes armes ou ajoute tes sorts pour retrouver tes combinaisons.')));
  const ruse=panel(head('zap','Actions et réactions')+
- [['dash','Foncer','Ajoute '+dist(S.speed)+' de déplacement'],['hide','Se cacher','Discrétion '+sign(D.bon[3])],['out','Se désengager','Évite les attaques d’opportunité'],...(S.steady?[['steady','Visée appliquée','Avantage si tu n’as pas bougé']]:[])].map(([id,t,s])=>line(t+sub(s),tag(id==='steady'?'Bonus':'Action / bonus'),'','ruse:'+id)).join('')+
+ [['dash','Foncer','Ajoute '+dist(S.speed)+' de déplacement'],['hide','Se cacher','Discrétion '+sign(D.bon[3])+' · DD 15 et conditions de dissimulation'],['out','Se désengager','Évite les attaques d’opportunité'],...(S.steady?[['steady','Visée appliquée','Avantage si tu n’as pas bougé · vitesse 0']]:[])].map(([id,t,s])=>line(t+sub(s),tag(id==='steady'?'Bonus':'Action / bonus'),'','ruse:'+id)).join('')+
  line('Esquive instinctive'+sub('Attaque visible · dégâts divisés par deux'),tag('Réaction'),'','dodge')+(S.spells.filter(z=>z.act===2).map(z=>line(esc(z.name)+sub(esc(z.range)),tag('Réaction'),'','spell:'+z.id)).join('')));
- return heading('Combat',esc(S.name)+(running?' · Tour '+f.turn:' · Initiative '+sign(D.init)),ctrl)+focusWarning()+`<div class="overview">${vitals()}${metrics()}</div><div class="cols"><div class="stack">${actions}${weapons}</div><div class="stack">${ruse}${panel(head('history','Dernières actions')+(f.log.length?f.log.slice(0,12).map(l=>line(esc(l))).join(''):hint('Les attaques, sorts et dégâts seront consignés ici pendant le combat.')))}</div></div>`
+ return heading('Combat',esc(S.name)+' · '+(S.ed==='2024'?'D&D 2024':S.ed==='2014'?'D&D 2014':'Règles maison')+(running?' · Tour '+f.turn:''),ctrl)+focusWarning()+`<div class="overview">${vitals()}${metrics()}</div><div class="cols"><div class="stack">${actions}${weapons}${sneak}</div><div class="stack">${tactics}${ruse}${panel(head('history','Dernières actions')+(f.log.length?f.log.slice(0,8).map(l=>line(esc(l))).join(''):hint('Le suivi des actions est facultatif.')))}</div></div>`
 }
 function startFight(){
- modal('Entrer en combat',hint('Lance ton d20 d’initiative. Grimoire ajoute '+sign(D.init)+'. Tu peux aussi commencer sans saisir de jet.')+num('d','Résultat du d20','',1,20,1,'')+'<div class="result" id="initResult"></div>','Commencer le tour 1',f=>update('Début du combat',()=>{S.fight=newFight();S.fight.turn=1;S.fight.init=f.d===''?'':String(f.d+D.init)},true));
- $('[name=d]').oninput=e=>$('#initResult').textContent=e.target.value?'Initiative '+(Number(e.target.value)+D.init):''
+ modal('Entrer en combat',line('Initiative',sign(D.init))+hint('Lance ton dé à la table. Le suivi des tours est facultatif : tes fiches restent consultables sans combat.'),'Commencer le tour 1',()=>update('Début du combat',()=>{S.fight=newFight();S.fight.turn=1},true))
 }
 function requireTurn(fn){if(!S.fight.turn)return startFight();fn()}
 function useRuse(id){
  const f=S.fight,steady=id==='steady';
- if(steady&&(f.move||f.used[1]||f.fixed))return modal('Visée indisponible',hint('Ta visée nécessite une action bonus libre et aucun déplacement ce tour.'));
- const opts=(steady?[1]:[1,0]).filter(n=>!f.used[n]).map(n=>[n,titles[n]]);
- if(!opts.length)return modal('Actions utilisées',hint('Il te reste à attendre ton prochain tour ou à corriger les actions cochées.'));
+ const descriptions={dash:'Ajoute à ton déplacement la valeur de ta vitesse actuelle.',hide:'Test de Discrétion DD 15 si tu es fortement obscurci ou derrière un abri supérieur ou total, hors de la ligne de vue des ennemis. Le MJ confirme le résultat.',out:'Ton déplacement ne provoque pas d’attaque d’opportunité pour le reste du tour.',steady:'Avantage à ta prochaine attaque du tour. Nécessite de ne pas avoir bougé ; ta vitesse devient nulle jusqu’à la fin du tour.'};
+ const opts=(steady?[1]:[1,0]).filter(n=>!f.used[n]),eligible=f.turn&&S.hp>0&&opts.length&&(!steady||(!f.move&&!f.fixed));
  const name={dash:'Foncer',hide:'Se cacher',out:'Se désengager',steady:'Visée appliquée'}[id];
- modal(name,sel('action','Utiliser',opts,opts[0][0])+(steady?hint('Accorde l’avantage à ta prochaine attaque du tour. Ta vitesse sera nulle jusqu’au prochain tour.'):'')+(id==='hide'?num('d','Ton d20 de Discrétion','',1,20,1,'')+hint('Bonus de Discrétion '+sign(D.bon[3])):''),'Utiliser',v=>update(name+(v.d?' · Discrétion '+((talent()&&S.skills[3]?Math.max(10,v.d):v.d)+D.bon[3]):''),()=>{f.used[v.action]=true;if(id==='dash'&&!f.fixed)f.extra+=S.speed;if(steady){f.aim=true;f.fixed=true}},true))
+ modal(name,hint(descriptions[id])+(id==='hide'?line('Discrétion',sign(D.bon[3])):'')+
+ (eligible?sel('action','Utiliser',opts.map(n=>[n,titles[n]]),opts[0]):hint(f.turn?'Action indisponible pour le moment.':'Consultation libre · démarre le suivi pour consigner cette action.')),eligible?'Marquer utilisée':'',v=>update(name,()=>{f.used[v.action]=true;if(id==='dash'&&!f.fixed)f.extra+=S.speed;if(steady){f.aim=true;f.fixed=true}},true))
 }
-const strikes=['Aucun effet','Poison · Constitution, nécessaire d’empoisonneur requis','Croche-pied · Dextérité, taille G ou moins','Retrait · demi-vitesse sans attaque d’opportunité','Hébétement · Constitution','Inconscience · Constitution','Aveuglement · Dextérité'];
-const costs=[0,1,1,1,2,6,3];
+const strikes=[null,
+ {name:'Poison',cost:1,desc:d=>'Nécessaire d’empoisonneur sur toi. Sauvegarde de Constitution DD '+d.dc+' ; échec : empoisonné pendant 1 minute. Nouveau jet à la fin de chaque tour de la cible.'},
+ {name:'Croche-pied',cost:1,desc:d=>'Cible de taille G ou inférieure. Sauvegarde de Dextérité DD '+d.dc+' ; échec : à terre.'},
+ {name:'Retrait',cost:1,desc:(d,s)=>'Après les dégâts, déplacement jusqu’à la moitié de ta vitesse actuelle ('+dist(d.speed/2)+') sans attaque d’opportunité.'},
+ {name:'Hébétement',cost:2,desc:d=>'Sauvegarde de Constitution DD '+d.dc+' ; échec : au prochain tour, la cible peut seulement se déplacer, prendre une action ou une action bonus.'},
+ {name:'Inconscience',cost:6,desc:d=>'Sauvegarde de Constitution DD '+d.dc+' ; échec : inconscient 1 minute, jusqu’à subir des dégâts ou réussir une nouvelle sauvegarde en fin de tour.'},
+ {name:'Aveuglement',cost:3,desc:d=>'Sauvegarde de Dextérité DD '+d.dc+' ; échec : aveuglé jusqu’à la fin de son prochain tour.'}
+];
 function attack(id){
- let w=S.items.find(i=>i.id===id);if(!w)return;
- const f=S.fight,m=S.master?S.ma[w.kind]:0,off=f.used[0],nick=off&&m===1;
- if(w.usesArrows&&!D.arrows?.q)return modal('Carquois vide',hint('Ajoute des flèches à ton inventaire pour tirer.')+btn('go:3','Inventaire','block'));
- if(!canAttack(w,f,m))return;
- const b=weapon(w,D,off),can=w.sneak&&!f.sneak,choices=strikes.slice(0,S.level>=14?7:4);
- const desc=off?'Attaque supplémentaire avec une autre arme légère. '+(nick?'Nick conserve ton action bonus.':'Utilise ton action bonus.'):'Action Attaquer'+(w.usesArrows?' · 1 flèche':'');
- modal(esc(w.name),hint(desc)+
- (f.aim?hint('Visée appliquée · tu as l’avantage sur ce jet.'):'')+(m===2?hint('Vex · après avoir infligé des dégâts, avantage au prochain jet contre cette cible avant la fin de ton tour suivant.'):'')+
- (f.vexUntil>=f.turn&&S.master?check('vex','Même cible que Vex · avantage'):'')+
- group(num('d','Ton d20','',1,20)+sel('mode','Jet',['Normal','Avantage','Désavantage'],f.aim?1:0))+
- '<div class="result" id="toHit">d20 '+sign(b.att)+'</div>'+hint('Avec avantage ou désavantage, saisis uniquement le dé retenu.')+
- sel('hit','Verdict de la table',['Touché','Manqué','Coup critique'])+
- `<div id="dmgFields">${can?sel('sneak','Attaque sournoise',['Sans sournoise','Avantage','Allié au contact, sans désavantage'],f.aim?1:0):hint(f.sneak?'Sournoise déjà utilisée.':'Arme incompatible avec la sournoise.')}
- ${can&&S.strike?`<div id="strikeBlock">${sel('strike','Frappe rusée · DD '+D.dc,choices)}${S.level>=11?sel('strike2','Deuxième effet distinct',choices):''}</div>`:''}
- <div class="result" id="dmgRoll"></div>${num('damage','Somme des dés de dégâts (facultatif)','',0,999,1,'')}<div id="totalDmg"></div></div>`,'Consigner l’attaque',v=>{
+ const w=S.items.find(i=>i.id===id);if(!w)return;
+ const f=S.fight,m=masteryFor(S,w),off=!!(f.turn&&f.used[0]&&canAttack(w,f,m)),nick=off&&m===1;
+ const b=weapon(w,D,off),can=w.sneak&&!f.sneak,usable=f.turn&&S.hp>0&&canAttack(w,f,m)&&(!w.usesArrows||D.arrows?.q);
+ const choices=strikes.map((x,i)=>[i,x?x.name+' · −'+x.cost+'d6':'Aucun effet']).filter(([i])=>i<4||S.level>=14);
+ modal(esc(w.name),`<div class="row profileArt">${art(w.img)}<div class="grow">${esc(w.damage)}${sub(esc(w.desc))}</div></div>`+
+ group(`<div class="tactic-stat"><small>Bonus d’attaque</small><strong>${sign(b.att)}</strong></div><div class="tactic-stat"><small>Dégâts normaux</small><strong>${damageFormula(w,D,{off})}</strong></div>`)+
+ (w.sneak?line('Avec sournoise',`<b class="violet">${damageFormula(w,D,{off,sneak:D.sneak})}</b>`):hint('Cette arme n’est pas compatible avec l’attaque sournoise.'))+
+ line('Coup critique',damageFormula(w,D,{off,critical:true}))+ (m===1?hint('Nick : l’attaque supplémentaire d’une autre arme légère peut faire partie de ton action Attaquer. Une seule attaque supplémentaire par tour.'):'')+
+ (m===2?hint('Vex : si tu touches et infliges des dégâts, avantage à ta prochaine attaque contre cette cible avant la fin de ton prochain tour.'):'')+
+ (f.aim?hint('Visée appliquée : avantage sur ce jet.'):'')+
+ (off?hint(nick?'Attaque supplémentaire Nick : action bonus conservée.':'Attaque supplémentaire : utilise ton action bonus.'):'')+
+ (usable?head('history','Suivi facultatif')+sel('hit','Résultat à la table',['Touché','Manqué','Coup critique'])+
+ (can?sel('sneak','Sournoise',['Non / désavantage','Avantage','Allié à proximité, sans désavantage'],f.aim?1:0):'')+
+ (can&&S.strike?'<div id="strikeBlock">'+sel('strike','Frappe rusée',choices)+(S.level>=11?sel('strike2','Deuxième effet',choices):'')+'</div>':'')+
+ (m===2?check('vexDamage','La cible a subi des dégâts',true):'')+
+ (f.vexUntil>=f.turn&&f.turn?check('sameTarget','J’ai utilisé l’avantage Vex sur la même cible'):'')+
+ '<div class="result" id="dmgRoll"></div>':hint(!f.turn?'Tu peux consulter ces valeurs sans commencer un combat.':'Attaque indisponible pour le suivi actuel. Les valeurs restent consultables.')),
+ usable?'Consigner sans saisir de dé':'',v=>{
  const e=calc();
- if(e.sneak&&((v.sneak===1&&v.mode!==1)||v.mode===2))return err('Choisis Avantage pour cette sournoise, ou un allié au contact sans désavantage.');
  if(e.sneak&&v.strike2&&v.strike===v.strike2)return err('Choisis deux effets distincts.');
- if(e.sneak&&e.count<0)return err('Tu ne disposes pas de suffisamment de dés.');
- const msg=w.name+' · '+(v.d+b.att)+(v.hit===1?' · manqué':(v.hit===2?' · critique':' · touché')+' · '+(v.damage===''?e.formula:Math.max(0,v.damage+b.dmg)+' dégâts')+(e.sneak?' · sournoise':'')+(e.sneak?[v.strike,v.strike2].filter(Boolean).map(n=>' · '+strikes[n].split(' · ')[0]).join(''):''));
- update(msg,()=>{if(off){if(!nick)f.used[1]=true;f.light=false}else{f.used[0]=true;f.light=[0,2].includes(w.kind);f.firstWeapon=w.id}f.aim=false;
- if(v.vex)f.vexUntil=0;
- if(m===2&&v.hit!==1&&(v.damage===''||v.damage+b.dmg>0))f.vexUntil=f.turn+1;if(w.usesArrows)qty(D.arrows,D.arrows.q-1);if(e.sneak)f.sneak=true},true)
+ if(e.count<0)return err('Tu ne disposes pas d’assez de dés de sournoise.');
+ update(w.name+' · '+(v.hit===1?'manqué':e.formula)+(e.sneak?' · sournoise':'')+(e.sneak?[v.strike,v.strike2].filter(Boolean).map(i=>' · '+strikes[i].name).join(''):''),()=>{
+ if(off){if(!nick)f.used[1]=true;f.light=false}else{f.used[0]=true;f.light=[0,2].includes(w.kind);f.firstWeapon=w.id}
+ f.aim=false;if(v.sameTarget)f.vexUntil=0;
+ if(m===2&&v.hit!==1&&v.vexDamage)f.vexUntil=f.turn+1;
+ if(w.usesArrows)qty(D.arrows,D.arrows.q-1);if(e.sneak)f.sneak=true
+ },true)
  });
+ if(!usable)return;
  const form=$('#form').elements;
  function calc(){
- let hit=+form.hit.value,crit=hit===2?2:1,die=w.die.split('d'),sneak=hit!==1&&can&&Number(form.sneak?.value)>0,count=D.sneak-costs[form.strike?.value||0]-costs[form.strike2?.value||0];
- return {sneak,count,formula:(+die[0]*crit)+'d'+die[1]+(sneak&&count>0?' + '+count*crit+'d6':'')+' '+sign(b.dmg)}
+ const hit=+form.hit.value,sneak=hit!==1&&can&&+form.sneak?.value>0;
+ const count=sneak?D.sneak-(strikes[form.strike?.value]?.cost||0)-(strikes[form.strike2?.value]?.cost||0):0;
+ return {sneak,count,formula:damageFormula(w,D,{off,sneak:Math.max(0,count),critical:hit===2})}
  }
- function refresh(e){
- const n=+form.d.value;
- if(e?.target===form.d)form.hit.value=n===20?2:n===1?1:0;
- if(e&&form.vex&&e.target===form.vex){form.mode.value=form.vex.checked||f.aim?'1':'0';if(form.sneak)form.sneak.value=form.mode.value}
- if(e?.target===form.mode&&form.sneak)form.sneak.value=form.mode.value==='1'?1:0;
- const out=calc();$('#toHit').textContent=n?n+' '+sign(b.att)+' = '+(n+b.att):'d20 '+sign(b.att);
- $('#dmgFields').hidden=form.hit.value==='1';if($('#strikeBlock'))$('#strikeBlock').hidden=!out.sneak;
- $('#dmgRoll').textContent='Dégâts · '+out.formula;$('#totalDmg').textContent=form.damage.value?'Total · '+Math.max(0,+form.damage.value+b.dmg):''
- }
+ function refresh(){const e=calc();if($('#strikeBlock'))$('#strikeBlock').hidden=!e.sneak;$('#dmgRoll').textContent=+form.hit.value===1?'Attaque manquée':e.count<0?'Pas assez de dés de sournoise':'Dés à lancer · '+e.formula}
  $('#form').oninput=refresh;refresh()
 }
 function spellsPage(){
@@ -423,7 +437,7 @@ function levelUp(){
  hint('Montée de niveau sur décision du MJ. Les ressources déjà dépensées restent décomptées.');
  modal('Progression',info+head('heart','Gain de vitalité')+
  num('roll','D8 physique ou valeur fixe de 5',5,1,8)+
- (asi?input('feat','Don ou amélioration retenue','','placeholder="À préciser avec le MJ"')+hint('Ajuste les scores en fonction du choix validé. Vérifie les prérequis avec ton MJ.')+group(stats.map((s,i)=>num('sc'+i,s,S.scores[i],1,30)).join(''),3):'')+
+ (asi?input('feat',l===19&&S.ed==='2024'?'Don épique retenu':'Don ou amélioration retenue','','placeholder="À préciser avec le MJ"')+hint('Ajuste les scores en fonction du choix validé. Vérifie les prérequis avec ton MJ.')+group(stats.map((s,i)=>num('sc'+i,s,S.scores[i],1,30)).join(''),3):'')+
  '<div class="result" id="levelPreview"></div>'+
  (l===6?head('crest','Expertise')+hint('Choisis deux compétences maîtrisées. Tu peux aussi les compléter plus tard dans ta fiche.')+group([0,1].map(n=>sel('ex'+n,'Expertise '+(n+1),[[-1,'À définir'],...ex,...(S.ed!=='2024'?[[18,'Outils de voleur']]:[])],-1)).join('')):'')+
  (add||l===10?head('book','Nouveaux sorts')+hint('Tu peux compléter les effets dans Sorts après validation. Vérifie les choix avec ton MJ.')+(add?group(input('name','Nom du sort')+sel('lvl','Niveau',newSlots.map((n,i)=>[i+1,'Niveau '+(i+1)]).filter(([lv])=>newSlots[lv-1]),1)):'')+(l===10?input('minor','Nouveau sort mineur'):''):'')+
@@ -449,7 +463,7 @@ function storageInfo(){
  modal('Sauvegarde locale',hint('Grimoire conserve la fiche dans ce navigateur. Aucune synchronisation automatique entre tes appareils. Si tu désinstalles l’application ou effaces les données du site, la sauvegarde peut être perdue.')+hint('Pour changer d’appareil, exporte ta fiche en JSON puis importe-la sur l’autre appareil.')+group(btn('export','Exporter')+btn('import','Importer'))+btn('install','Installer Grimoire','block'))
 }
 function installation(){
- modal('Installer Grimoire',head('book','Sur iPhone')+hint('Ouvre le lien privé dans Chrome, puis le menu Partager. Choisis « Ajouter à l’écran d’accueil ». Si besoin, ouvre le lien dans Safari. Lance ensuite l’icône une première fois avec une connexion.')+
+ modal('Installer Grimoire',head('book','Sur iPhone')+hint('Ouvre Grimoire dans Chrome, puis le menu Partager. Choisis « Ajouter à l’écran d’accueil ». Si besoin, ouvre le lien dans Safari. Lance ensuite l’icône une première fois avec une connexion.')+
  head('crest','Sur PC')+hint('Dans Chrome ou Edge, utilise l’option d’installation du site dans le menu du navigateur si elle est proposée.')+
  line('Mode hors connexion',esc(cacheStatus),'moon')+hint('Ouvre d’abord le lien en ligne. Vérifie ensuite le lancement en mode avion avant ta partie. Un accès privé peut nécessiter une nouvelle connexion. La sauvegarde reste propre à chaque navigateur et à chaque installation.')+
  btn('export','Exporter ma fiche','block'))
@@ -484,6 +498,7 @@ function action(key){
  case 'death':return update(n?'Échec':'Succès',()=>changeDeath(!n),true);
  case 'deathRoll':return modal('Sauvegarde contre la mort',num('d','Ton d20','',1,20),'Valider',v=>update('Sauvegarde contre la mort · '+v.d,()=>{if(v.d===20)changeHp(S,'heal',1);else{changeDeath(v.d>=10);if(v.d===1)changeDeath(false)}},true));
  case 'conTest':return conCheck();
+ case 'conVerdict':return update(k==='yes'?'Concentration maintenue':'Concentration perdue',()=>{if(k==='yes')S.pending.shift();else{S.con='';S.pending=[]}},true);
  case 'break':return confirmDo('Fin de concentration',hint(esc(S.con)),'Interrompre le sort',()=>update('Concentration terminée',()=>{S.con='';S.pending=[]},true));
  case 'short':case 'long':return restModal(a==='long');
  case 'state':return editState();
@@ -497,11 +512,11 @@ function action(key){
  case 'act':return update(titles[n]+(f.used[n]?' disponible':' utilisée'),()=>{f.used[n]=!f.used[n];if(!f.used[n]&&n===0)f.light=false;if(!f.used[n]&&n===1)f.fixed=f.aim=false});
  case 'move':return requireTurn(()=>{let m=bound(f.move+(k==='more'?1.5:-1.5),0,D.speed);if(m===f.move)return note('Déplacement à sa limite');update('Parcours · '+dist(m),()=>f.move=m)});
  case 'movement':return requireTurn(()=>modal('Déplacement',num('m','Distance parcourue en m',f.move,0,D.speed,0.1)+hint('Vitesse disponible ce tour · '+dist(D.speed)+'. Pour avancer, touche + sur le suivi des cases.'),'Enregistrer',v=>update('Déplacement ajusté',()=>f.move=v.m)));
- case 'sneak':return modal('Attaque sournoise',hint('Une fois par tour avec une arme de finesse ou à distance. Tu dois avoir l’avantage ou viser un adversaire au contact d’un allié en état d’agir, sans désavantage. Les dégâts ajoutent '+D.sneak+'d6. Dans le formulaire d’attaque, indique la condition remplie.')+(f.turn?btn('toggleSneak',f.sneak?'Rendre disponible':'Marquer utilisée','block'):''));
+ case 'sneak':return modal('Attaque sournoise',hint('Une fois par tour avec une arme de finesse ou à distance. Tu dois avoir l’avantage ou viser un adversaire au contact d’un allié en état d’agir, sans désavantage. Les dégâts ajoutent '+D.sneak+'d6. Dans la fiche d’attaque, tu peux indiquer la condition remplie sans saisir de dé.')+(f.turn?btn('toggleSneak',f.sneak?'Rendre disponible':'Marquer utilisée','block'):''));
  case 'toggleSneak':return update('Sournoise ajustée',()=>f.sneak=!f.sneak);
- case 'strikeInfo':return modal('Frappe rusée',hint('Lors d’une attaque sournoise, renonce à des dés avant le jet de dégâts. DD '+D.dc+'.')+strikes.slice(1,D.l>=14?7:4).map((s,i)=>line(s,tag(costs[i+1]+'d6'))).join(''));
- case 'ruse':return requireTurn(()=>useRuse(k));
- case 'attack':return requireTurn(()=>attack(k));
+ case 'strikeInfo':return modal('Frappe rusée',hint('Lors d’une attaque sournoise, renonce à des dés avant le jet de dégâts. DD '+D.dc+'.')+strikes.slice(1,D.l>=14?7:4).map(x=>line(esc(x.name)+sub(esc(x.desc(D,S))),tag('−'+x.cost+'d6'))).join(''));
+ case 'ruse':return useRuse(k);
+ case 'attack':return attack(k);
  case 'dodge':if(f.turn&&f.used[2])return note('Réaction déjà dépensée');hpModal('hit');$('[name=halve]').checked=true;return;
  case 'combatSpells':return modal('Lancer un sort',S.spells.map(spellCard).join('')+btn('go:2','Ouvrir le grimoire','block'));
  case 'spell':return cast(k);

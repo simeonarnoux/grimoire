@@ -19,7 +19,7 @@ const newFight=()=>({turn:0,init:'',log:[],...newTurn()});
 function item(id,name,img,cat,q,add={}){return {id,name,img,cat,q,weight:0,weighed:false,worn:false,kind:3,mag:0,base:11,def:0,ability:1,die:'1d4',desc:'',damage:'perforants',sneak:false,attuned:false,charges:0,limit:0,renew:0,heal:false,usesArrows:false,...add}}
 function spell(id,name,img,level,act,range,duration,components,desc,conc=false){return {id,name,img,level,act,range,duration,components,desc,conc}}
 function original(){
-return {v:1,name:'Sahelseyin',player:'Siméon',species:'Elfe des bois',role:'Roublard',sub:'Filou arcanique',bg:'Artiste',align:'Chaotique bon',trait:'Débile',languages:'Argot des voleurs',bio:'Formé aux acrobaties dans un cirque, Sahelseyin a été exploité par son directeur. Il a fini par le tuer et a pris la fuite. Depuis, ses spectacles de rue lui permettent de survivre.',traits:'Cachette naturelle, nyctalopie à 18 m, ascendance féerique, transe.',feat:'',rules:'',level:5,ed:'table',master:true,strike:false,steady:true,restAll:true,anim:true,
+return {v:1,name:'Sahelseyin',player:'Siméon',species:'Elfe des bois',role:'Roublard',sub:'Filou arcanique',bg:'Artiste',align:'Chaotique bon',trait:'Débile',languages:'Argot des voleurs',bio:'Formé aux acrobaties dans un cirque, Sahelseyin a été exploité par son directeur. Il a fini par le tuer et a pris la fuite. Depuis, ses spectacles de rue lui permettent de survivre.',traits:'Cachette naturelle, nyctalopie à 18 m, ascendance féerique, transe.',feat:'',rules:'',level:5,ed:'2024',master:true,strike:true,steady:true,restAll:true,anim:true,
 scores:[15,20,14,15,15,12],saves:[false,true,false,true,false,false],skills:[2,0,2,1,0,1,0,0,0,1,0,0,0,0,0,1,0,0],adj:skills.map((_,i)=>i===15?-1:0),initAdjust:-1,defAdjust:0,spellAdjust:0,speed:10.5,ma:[1,2,0,0],levelLog:[],
 hp:44,max:44,temp:0,hd:5,inspired:true,death:[0,0],slots:[3,0,0,0],con:'',pending:[],states:[],status:'',money:[91,0,0,0,0],fight:newFight(),
 items:[
@@ -38,6 +38,29 @@ spell('charm','Charme-personne',3,1,0,'9 m','1 heure','V, S','Un humanoïde visi
 spell('mask','Déguisement',4,1,0,'Soi-même','1 heure','V, S','Modifie par illusion ton apparence et tes vêtements, en conservant la même silhouette générale et à 30 cm près ta taille. Le toucher ou une inspection attentive peut révéler le subterfuge.'),
 spell('fog','Nappe de brouillard',5,1,0,'36 m','1 heure maximum','V, S','Une sphère de brume de 6 m de rayon bloque la vue, y compris celle de tes alliés. Le vent peut la disperser. Ajoute 6 m de rayon par niveau supérieur.',true),
 spell('fall','Feuille morte',6,1,2,'18 m','1 minute','V, M · plume','Quand tu tombes ou vois quelqu’un tomber à portée, choisis jusqu’à cinq créatures en chute. Elles descendent de 18 m par round au maximum. Toute cible qui atterrit avant la fin du sort évite les dégâts de chute et l’effet prend fin pour elle.')],notes:[],extra:[]}
+}
+// Keep V1 schema/storage key. Only migrate edition-dependent defaults once.
+function migrate2024(s){
+ if(s.rules2024Confirmed===true)return s;
+ if(s.ed!=='2024'){s.ed='2024';s.master=true;s.steady=true;s.strike=true;s.restAll=true;}
+ s.rules2024Confirmed=true;
+ return s
+}
+function damageFormula(w,d,{off=false,sneak=0,critical=false}={}){
+ const [n,face]=w.die.split('d').map(Number),factor=critical?2:1,bonus=weapon(w,d,off).dmg;
+ return n*factor+'d'+face+(sneak?' + '+sneak*factor+'d6':'')+(bonus?(bonus>0?' + ':' − ')+Math.abs(bonus):'')
+}
+function masteryFor(s,w){return s.master?s.ma[w.kind]:0}
+function combatCombos(s,d){
+ const out=[],daggers=d.weapons.filter(w=>w.kind===0),arc=d.weapons.find(w=>w.kind===1&&(!w.usesArrows||d.arrows?.q));
+ const main=daggers.find(w=>w.mag>0)||daggers[0];
+ const off=main&&daggers.find(w=>(w.id!==main.id||w.q>1)&&masteryFor(s,w)===1);
+ const eligible='Sournoise si avantage ou allié à 1,50 m de la cible, capable d’agir, sans désavantage.';
+ if(main&&off)out.push({title:'Double dague',img:main.img,label:'Action · Nick',formula:damageFormula(main,d,{sneak:d.sneak})+' puis '+damageFormula(off,d,{off:true}),text:'Attaque avec '+main.name+', puis '+off.name+' (une autre dague). Nick intègre l’attaque supplémentaire à l’action Attaquer : ton action bonus reste libre. '+eligible+' Sournoise sur une seule touche.',note:'Si les deux attaques touchent ; bonus de caractéristique non ajouté à la seconde.'});
+ if(arc&&s.steady)out.push({title:'Tir de précision',img:arc.img,label:'Action bonus + action',formula:damageFormula(arc,d,{sneak:d.sneak}),text:'Visée appliquée avant de bouger, puis tire avec '+arc.name+'. Avantage sur le jet ; vitesse nulle jusqu’à la fin du tour. '+(masteryFor(s,arc)===2?'Vex donne aussi l’avantage à la prochaine attaque contre cette même cible si tu la blesses.':''),note:'Si tu touches avec la sournoise et sans désavantage.'});
+ if(main)out.push({title:'Frapper et s’échapper',img:main.img,label:'Action + action bonus',formula:damageFormula(main,d,{sneak:d.sneak}),text:'Attaque avec '+main.name+' puis utilise Ruse pour te désengager et te déplacer sans provoquer d’attaque d’opportunité. '+eligible,note:'Si tu touches avec la sournoise.'});
+ if(s.spells.some(z=>z.id==='mind'))out.push({title:'Affaiblissement magique',img:1,spell:true,label:'Action · Sort mineur',formula:(s.level>=17?4:s.level>=11?3:2)+'d6 psychiques',text:'Piqûre mentale : sauvegarde d’Intelligence DD '+d.dd+'. Si elle échoue, la cible subit les dégâts et un malus de 1d4 à sa prochaine sauvegarde avant la fin de ton prochain tour.',note:'Aucun emplacement dépensé ; pas d’attaque sournoise.'});
+ return out
 }
 function derived(s){
 const l=s.level,p=prof(l),mod=s.scores.map(statMod),sav=mod.map((m,i)=>m+(s.saves[i]?p:0)),bon=skills.map((_,i)=>mod[skillStat[i]]+p*s.skills[i]+s.adj[i]);
